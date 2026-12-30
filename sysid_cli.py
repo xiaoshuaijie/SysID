@@ -9,7 +9,22 @@ import threading
 import time
 import uuid
 
+# Use the same local module imports for script and package invocations.
+if __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from zero_protocol import CLEAR, MASK, PREPARE, RELEASE, RETRY, START, Link, verify
+
+
+def open_probe(elf, uid, port):
+    """Load the optional product adapter only for an explicit device command."""
+    try:
+        from tools.ident.transport import Probe
+    except ModuleNotFoundError as error:
+        if error.name != "tools.ident.transport":
+            raise
+        raise RuntimeError("This installation has no device adapter. Use --sim for offline tests.") from error
+    return Probe(elf, uid, port)
 
 
 def save(path, obj):
@@ -190,7 +205,6 @@ def main(argv=None):
     if not 2<=getattr(args,"frames",64)<=2048:
         p.error("expected 2..2048 frames")
     folder = args.output/uuid.uuid4().hex
-    sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"helm"))
     try:
         if args.action=="fit-gimbal":
             from replay import replay
@@ -200,11 +214,19 @@ def main(argv=None):
             else:
                 legacy = None
                 if args.file.suffix==".npz":
-                    from tools.gimbal_tune import decode as legacy
+                    try:
+                        from tools.gimbal_tune import decode as legacy
+                    except ModuleNotFoundError as error:
+                        if error.name != "tools.gimbal_tune":
+                            raise
+                        raise RuntimeError("NPZ replay requires the optional GIMT reader.") from error
                 result = replay(args.file,args.axis,args.units,legacy)
         else:
-            from tools.ident.transport import Probe, Simulator
-            transport = Simulator() if sim else Probe(args.elf,args.uid,args.port)
+            if sim:
+                from tools.ident.simulator import Simulator
+                transport = Simulator()
+            else:
+                transport = open_probe(args.elf, args.uid, args.port)
             try:
                 link = Link(transport)
                 if args.action=="status":

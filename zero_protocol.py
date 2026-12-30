@@ -101,9 +101,9 @@ class Link:
         t.check()
         identity = IDENTITY.unpack(t.read_bytes(self.base, 64))
         tasks = getattr(t, "tasks", 0)
-        if (identity[:4] != (0x305a4953, VERSION, 352, t.build) or not identity[4] or
+        if (not t.board or identity[:4] != (0x305a4953, VERSION, 352, t.build) or not identity[4] or
                 identity[5:8] != t.uid or
-                identity[8:] != (3 if tasks else 1, t.data, 262144, 128, 2000, 128, 0x723, tasks)):
+                identity[8:] != (3 if tasks else 1, t.data, 262144, 128, 2000, 128, t.board, tasks)):
             raise ValueError("wrong target, ELF, boot or protocol (GIMT v2 is offline only)")
         return identity
 
