@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -24,9 +25,14 @@ class Simulator:
         key = hashlib.sha256(b"".join(p.read_bytes() for p in inputs)).hexdigest()[:16]
         exe = folder/("sim-"+key+(".exe" if os.name=="nt" else ""))
         if not exe.exists():
-            subprocess.run([host_cxx(),"-std=c++17","-Wall","-Wextra","-Werror",
-                            "-I",str(SYS),str(src),"-o",str(exe)],check=True)
-            subprocess.run([str(exe)],stdout=sys.stderr,check=True)
+            with tempfile.TemporaryDirectory(dir=folder) as tmp:
+                candidate = Path(tmp)/exe.name
+                subprocess.run([host_cxx(),"-std=c++17","-Wall","-Wextra","-Werror",
+                                "-I",str(SYS),str(src),"-o",str(candidate)],check=True)
+                result = subprocess.run([str(candidate)],stdout=subprocess.PIPE,text=True,check=True)
+                sys.stderr.write(result.stdout)
+                if not exe.exists():
+                    candidate.replace(exe)
         self.proc = subprocess.Popen([str(exe),"pipe"],stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE,text=True)
         self.lock = threading.Lock()
