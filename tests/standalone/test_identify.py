@@ -1,7 +1,7 @@
 """Run after motor_sysid_test has written its synthetic fixtures."""
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from identify import decode,fit_candidates
 
 folder=Path(sys.argv[1])

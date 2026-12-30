@@ -4,7 +4,7 @@ import struct
 from pathlib import Path
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from identify import decode
 from friction_fit import fit_friction
 
