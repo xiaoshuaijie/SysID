@@ -1,5 +1,32 @@
 # SysID
 
+## Helm 工程入口
+
+在 Helm 中，本目录是 `SysID` Git 子模块。下面的命令从 **Helm 根目录** 运行。使用 Python 3.11+ 和支持 C++17 的主机编译器。完整云台与驱动回归还需要 Linux 或 WSL、C++20、Helm 的 Modules 和 LibXR。
+
+```powershell
+python -m pip install -r SysID/requirements.txt
+python SysID/tools/dr16_sim/run.py --report build/host_tests/dr16.json
+python SysID/sysid_cli.py identify --axis pitch --sim --sim-retry --json
+python SysID/tests/run_tests.py
+python -m unittest discover -s SysID/tests -v
+```
+
+以上模拟均不连接设备。Python 主机测试优先采用环境变量 `CXX` 指定的编译器。Windows 上若已配置 Helm 本地的 `build/ident/hostbin/g++.cmd`，则可直接使用。其他情况从 PATH 查找 `g++`。
+
+| 位置 | 内容 |
+| --- | --- |
+| [tools/dr16_sim](tools/dr16_sim/README.md) | DR16 帧生成、接收器替身、拨杆授权场景和自定义脚本 |
+| [tools/ident](tools/ident) | 隔离构建、ELF 核对、SIZ0 传输、回放样例和整轮校验 |
+| [tools/gimbal_tune](tools/gimbal_tune) | 历史 GIMT 数据、拟合、调参工具和离线回归。当前固件使用 [sysid_cli.py](sysid_cli.py) |
+| [ports/helm](ports/helm) | 辨识专用配置、总线与板端适配、按轴交接和仅应用在构建副本中的补丁 |
+| [tests](tests/README.md) | 独立模块、集成辨识、双轴云台、双偏航和历史工具的测试 |
+| [reference/gimbal-mbc-ident-pack](reference/gimbal-mbc-ident-pack/README.md) | 早期 MBC 模型、轨迹生成和拟合参考代码 |
+| [examples](examples) | 独立版示例、依赖清单与历史结果 |
+| [docs](docs/ident-m0-m1.md) | M0/M1 进度、[V3.1 计划](docs/plans/plan_v3.1.md)、[云台配置](docs/gimbal-controllers.md)与[算法对照](docs/control-algorithms.md) |
+
+Helm 的零输出版与下文的独立版入口不同。零输出版只在独立构建目录装配 [helm_auto_ident.yaml](ports/helm/helm_auto_ident.yaml)，不更换 Helm 工作区的产品入口。当前未放行 M2 带载实验。历史方案保存在 [MBC 参考](docs/gimbal-mbc-helm.md) 和 [旧阶段计划](docs/gimbal-ident-next-plan.md) 中。
+
 ## 通用会话与离线验证
 
 从 SysID 仓库根目录执行。主机需要 Python 3.11+ 和支持 C++17 的 g++，可用环境变量 `CXX` 指定编译器。独立辨识与拟合测试还需安装 `requirements.txt` 中的依赖。
