@@ -1,0 +1,124 @@
+# M1 dedicated zero-only image. Generated only by SysID/tools/ident/build.py.
+modules:
+  - module: QDU-Robomaster/CMD
+    id: cmd
+    args:
+      - mode: CMD::Mode::CMD_OP_CTRL
+      - chassis_cmd_topic_name: "chassis_cmd"
+      - gimbal_cmd_topic_name: "gimbal_cmd"
+      - launcher_cmd_topic_name: "launcher_cmd"
+  - module: QDU-Robomaster/DR16
+    id: dr16
+    args:
+      - uart: uart5
+      - cmd: cmd
+      - param:
+          task_stack_depth_uart: 2048
+          thread_priority_uart: LibXR::Thread::Priority::HIGH
+  # CAN1 Yaw，ID 5，使用 0x2FE 电流帧。
+  - module: FHU-RoboMaster/RMMotor
+    id: motor_yaw
+    args:
+      - can_bus: IdentYawBus(can1)
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: false
+          feedback_id: 0x209
+  # CAN3 Pitch，ID 2，独立发送 0x1FE 电流帧。
+  - module: FHU-RoboMaster/RMMotor
+    id: motor_pit
+    args:
+      - can_bus: IdentPitchBus(can3)
+      - param:
+          model: RMMotor::Model::MOTOR_GM6020
+          reverse: true
+          feedback_id: 0x206
+  # USART2 由 CubeMX 配置为 2 Mbps、8N1、硬件 DE。保持串口配置并由外设控制方向。
+  - module: xiaoshuaijie/DMimu
+    id: dmimu
+    args:
+      - uart: usart2
+      - ramfs: '&ramfs'
+      - de_pin: nullptr
+      - param:
+          slave_id: 1
+          retry: 2
+          timeout_ms: 15
+          auto_cycle_gap_ms: 1  # 只校验设备已设置的 1000 Hz 上报周期
+          active_stop_timeout_ms: 100
+          offline_timeout_ms: 250
+          baudrate: 0
+          de_baudrate: 2000000 # 仅软件 DE 使用，硬件 DE 的线速由 CubeMX 设置
+          enable_auto_cycle: false
+          enable_zero_reboot_recovery: false
+          accel_in_g: true
+          # 假设 DM-IMU 与云台同轴，俯仰反馈取 Y 轴，偏航反馈取 Z 轴。
+          rotation: '{1.0f, 0.0f, 0.0f, 0.0f}'
+          accl_topic_name: nullptr
+          gyro_topic_name: "dmimu_gyro"
+          euler_topic_name: "dmimu_euler"
+          quat_topic_name: nullptr
+          task_stack_depth: 2560
+          thread_priority: LibXR::Thread::Priority::HIGH
+          cmd_name: "dmimu"
+          poll_mask: 0
+          enable_active_pair: false
+          active_rx_only: true  # 按组尾接收实际数据，只发布配置了名称的 Topic
+  - module: xiaoshuaijie/AutoGimbal
+    id: gimbal
+    args:
+      - cmd: cmd
+      - motor_pit: motor_pit
+      - motor_yaw: motor_yaw
+      - param:
+          task_stack_depth: 3072
+          pid_yaw_angle: '{1.0f, 5.0f, 0.0f, 0.0f, 0.0f, 5.0f, true}'
+          pid_yaw_omega: '{1.0f, 0.32f, 0.22f, 0.0f, 0.60f, 2.4f, false}'
+          pid_pit_angle: '{1.0f, 8.0f, 0.0f, 0.0f, 0.0f, 10.0f, false}'
+          pid_pit_omega: '{1.0f, 0.35f, 0.5f, 0.0f, 0.357f, 2.5f, false}'
+          # 俯仰限位和两轴零点均为电机绝对角（rad）。
+          pit_max_angle: 2.2580197
+          pit_min_angle: 1.658233
+          pit_lc: 0.0f
+          pit_theta: 0.0f
+          yaw_k: 0.0f
+          j_pit: 0.0f
+          j_yaw: 0.0f
+          pit_zero: 1.9558252
+          yaw_zero: 1.8246702
+          patrol_range: 0.0f
+          patrol_omega: 0.0f
+          reverse_flag: true
+          thread_priority: LibXR::Thread::Priority::HIGH
+          euler_topic_name: "dmimu_euler"
+          gyro_topic_name: "dmimu_gyro"
+          gimbal_cmd_topic_name: "gimbal_cmd"
+          # 各轴 false 使用串级 PID，true 使用 MBC + ESO。更改后重新生成、编译和烧录。
+          # 填入实测模型再启用。如所选模型无效，两轴均回退到 PID。
+          mbc:
+            enable_pit: false
+            enable_yaw: false
+            j_pit: 0.0f  # 启用 Pitch 前填入正惯量，单位 kg·m²
+            j_yaw0: 0.0f  # 启用 Yaw 或 Pitch 耦合前须大于 hypot(j_yaw_c2, j_yaw_s2)
+            j_yaw_c2: 0.0f
+            j_yaw_s2: 0.0f
+            pit_kp: 324.0f
+            pit_kd: 28.8f
+            pit_wo: 30.0f
+            pit_wmax: 6.0f
+            yaw_kp: 324.0f
+            yaw_kd: 28.8f
+            yaw_wo: 30.0f
+            yaw_wmax: 8.0f
+            pit_b: 0.0f
+            pit_tc: 0.0f
+            yaw_b: 0.0f
+            yaw_tc: 0.0f
+            fric_eps: 0.15f
+            pit_torque_max: 2.2f  # GM6020 力矩请求限幅（N·m），实机校准前不要启用
+            yaw_torque_max: 2.2f
+            pit_yaw_acc: 0.0f
+            base_tau: 0.0f
+            coupling: false
+settings:
+  monitor_sleep_ms: 1000

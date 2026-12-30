@@ -1,0 +1,23 @@
+--- a/AutoGimbal.hpp
++++ b/AutoGimbal.hpp
+@@ -249,6 +249,12 @@
+    */
+   static void ThreadFunc(AutoGimbal* gimbal)
+   {
++#ifdef HELM_IDENT_ZERO_ONLY
++    // This image has no ordinary control loop, command subscriber or restart path.
++    extern void IdentAutoLoop(Motor&, Motor&, const char*, const char*, float, float);
++    IdentAutoLoop(*gimbal->motor_pit_, *gimbal->motor_yaw_, gimbal->gyro_topic_name_,
++                  gimbal->euler_topic_name_, gimbal->pit_min_angle_, gimbal->pit_max_angle_);
++#else
+     LibXR::Topic::ASyncSubscriber<CMD::GimbalCMD> cmd_suber(
+         gimbal->gimbal_cmd_topic_name_);
+     LibXR::Topic::ASyncSubscriber<LibXR::EulerAngle<float>> euler_suber(
+@@ -293,6 +299,7 @@
+       }
+       LibXR::Thread::SleepUntil(last_wakeup, 1);
+     }
++#endif
+   }
+
+   /**
