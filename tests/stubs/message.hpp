@@ -30,7 +30,10 @@ struct Topic {
     void StartWaiting() { seen = sequence; }
     bool Available() { return sequence != seen; }
     T GetData() { return value; }
+    static inline uint64_t stamp = 0;
+    uint64_t GetTimestamp() const { return stamp; }
     static void Publish(T data) {
+      stamp = Timebase::now;
       value = data;
       for (auto &sink : TopicHooks<T>::sinks)
         sink(Timebase::now, data);

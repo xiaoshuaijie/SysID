@@ -58,7 +58,7 @@
 
 三阶段二电平 PRBS 提供力矩激励，弱 PD 将机构保持在启动位置附近；记录实际 CAN 打包命令及入队结果，通过 IMU 与编码器采样拟合参数。当前 v3 采用同区间 IMU 积分平均采样，减少降采样前丢弃样本带来的误差。
 
-依赖 QDU-Robomaster 的 Motor/RMMotor/DMMotor，以及 xrobot-org 的 BMI088、MadgwickAHRS 和 LibXR。通用模块不预设机械惯量、机器零点或专用限位；具体硬件、方向和实验参数通过 YAML 配置。
+通用模块只使用宿主提供的 Motor.hpp、LibXR 和 IMU 话题。独立示例使用 QDU Motor/RMMotor、BMI088 和 MadgwickAHRS。通用模块不预设机械惯量、机器零点或专用限位；具体硬件、方向和实验参数通过 YAML 配置。
 
 ## 按 XRobot 1.0.1 接入
 
@@ -69,8 +69,7 @@
   priority: 0
 ```
 
-2. 在 Modules/modules.yaml 的 modules 列表增加 QDU-Robomaster/SysID@main。
-   SysID.hpp 的 depends 自动拉取 Motor、RMMotor、DMMotor、BMI088、MadgwickAHRS。
+2. 参考 [examples/modules.yaml](examples/modules.yaml) 显式安装依赖。SysID 使用 depends: []，同一目标只安装一套 Motor。带 rx_us 的驱动只接受当前解码帧时间，旧 QDU 示例才使用 CAN 回调时间。
 3. 参考 [examples/small_yaw.yaml](examples/small_yaw.yaml)，依次实例化 IMU、AHRS、电机、SysID。
 4. **电机的 can_bus 使用 SysID::Observe(can1)，SysID 的 can_bus 使用实际 can1。**
    记录层透明转发收发数据，并记录原驱动打包结果及 AddMessage 入队结果，不修改 QDU 驱动。

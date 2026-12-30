@@ -27,7 +27,7 @@ public:
     euler_->StartWaiting();
     return true;
   }
-  void Update(uint64_t now) {
+  void Update(uint64_t /*now*/) {
     gyro_new_ = false;
     if (!gyro_)
       return;
@@ -54,13 +54,12 @@ public:
       omega_ = block_span > 0 ? block_area / block_span : last_raw_;
     if (euler_->Available()) {
       pitch_ = euler_->GetData().Pitch() - pitch_zero_;
-      euler_stamp_ = now;
+      euler_stamp_ = euler_->GetTimestamp();
       euler_->StartWaiting();
     }
   }
   bool Fresh(uint64_t now) const {
-    // Gyro freshness uses the publisher hardware timestamp; Euler uses receipt
-    // time. Reusing a value never refreshes the timestamp.
+    // Age both streams from publication, including delayed polling.
     return gyro_stamp_ && euler_stamp_ && now - gyro_stamp_ <= 20000 &&
            now - euler_stamp_ <= 50000;
   }

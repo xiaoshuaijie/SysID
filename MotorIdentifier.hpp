@@ -1,11 +1,10 @@
 #pragma once
 
 #include "CanCommandObserver.hpp"
-#include "DMMotor.hpp"
 #include "Experiment.hpp"
 #include "ImuFeedback.hpp"
 #include "Motor.hpp"
-#include "RMMotor.hpp"
+#include "FeedbackTime.hpp"
 #include "timebase.hpp"
 
 namespace SysId {
@@ -77,19 +76,20 @@ public:
     if (COMMAND != run_command_)
       return Finish(INVALID_COMMAND);
     const uint32_t RX = rx_count_;
-    const bool MOTOR_NEW = RX != last_rx_count_;
     motor_->Update();
-    last_rx_count_ = RX;
     const auto &FB = motor_->GetFeedback();
     omega_motor_ = FB.omega;
     if (!imu_.Fresh(static_cast<uint64_t>(LibXR::Timebase::GetMicroseconds())))
       return Finish(IMU_OFFLINE);
-    const uint32_t STAMP = last_rx_us_;
-    // Load clock AFTER stamp: a CAN ISR can run after loop-start NOW.
-    const uint32_t CHECK_NOW =
-        static_cast<uint32_t>(LibXR::Timebase::GetMicroseconds());
-    const bool FRESH =
-        STAMP && static_cast<uint32_t>(CHECK_NOW - STAMP) <= 50000;
+    const auto STAMP = FeedbackTime(FB, last_rx_us_);
+    const uint64_t CHECK_NOW = LibXR::Timebase::GetMicroseconds();
+    const bool FRESH = STAMP.Fresh(CHECK_NOW, 50000);
+    const bool MOTOR_NEW = STAMP.decoded ? STAMP.us != last_decoded_us_
+                                         : RX != last_rx_count_;
+    last_rx_count_ = RX;
+    last_decoded_us_ = STAMP.us;
+    if (STAMP.decoded && !FRESH)
+      return Finish(MOTOR_OFFLINE);
     // Only a communication timeout may be recovered automatically at startup.
     // Voltage, current and temperature faults must remain stopped.
     if (FRESH && FB.state > 1 && FB.state != 0xD)
@@ -162,6 +162,7 @@ private:
   bool session_active_ = false;
   volatile uint32_t last_rx_us_ = 0, rx_count_ = 0;
   uint32_t last_rx_count_ = 0, run_command_ = 0;
+  uint64_t last_decoded_us_ = 0;
   uint64_t last_poll_us_ = 0, start_us_ = 0, last_enable_us_ = 0;
 };
 } // namespace SysId

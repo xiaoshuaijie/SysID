@@ -44,16 +44,36 @@ public:
   LibXR::ErrorCode GetErrorState(ErrorState &p) const override {
     return physical_.GetErrorState(p);
   }
+  // One exclusive GM6020 group in the zero-only firmware. Reject before
+  // forwarding, including any nonzero byte in an unowned slot.
+  void RequireZeroGroup() { zero_only_ = true; }
+  uint32_t Blocked() const { return blocked_.load(); }
   LibXR::ErrorCode AddMessage(const ClassicPack &pack) override {
+    if (zero_only_) {
+      bool valid = configured_ && pack.id == param_.tx_id &&
+                   pack.type == Type::STANDARD && pack.dlc == 8;
+      for (unsigned i=0; i<8 && valid; ++i) valid = pack.data[i] == 0;
+      if (!valid) {
+        ++blocked_;
+        return LibXR::ErrorCode::FAILED;
+      }
+    }
     const auto RESULT = physical_.AddMessage(pack);
     if (configured_ && pack.type == Type::STANDARD && pack.id == param_.tx_id &&
         pack.dlc == 8) {
+      if (param_.encoding == Encoding::UNSIGNED12) {
+        bool special = true;
+        for (unsigned i = 0; i < 7; ++i) special &= pack.data[i] == 0xff;
+        if (special && pack.data[7] >= 0xfb && pack.data[7] <= 0xfe)
+          return RESULT;
+      }
       const uint32_t N = param_.byte_offset;
       const uint16_t RAW =
           (static_cast<uint16_t>(pack.data[N]) << 8) | pack.data[N + 1];
       const float CODE = param_.encoding == Encoding::SIGNED16
                              ? static_cast<float>(static_cast<int16_t>(RAW))
                              : static_cast<float>(RAW & 0x0fff);
+      code_.store(static_cast<int32_t>(CODE));
       torque_.store(CODE * param_.torque_scale + param_.torque_bias);
       queued_.store(RESULT == LibXR::ErrorCode::OK);
       count_.fetch_add(1);
@@ -61,6 +81,7 @@ public:
     return RESULT;
   }
   uint32_t Count() const { return count_.load(); }
+  int32_t Code() const { return code_.load(); }
   float Torque() const { return torque_.load(); }
   bool Queued() const { return queued_.load(); }
 
@@ -75,8 +96,10 @@ private:
   }
   LibXR::CAN &physical_;
   Param param_;
-  bool configured_ = false;
+  bool configured_ = false, zero_only_ = false;
+  std::atomic<uint32_t> blocked_{0};
   std::atomic<uint32_t> count_{0};
+  std::atomic<int32_t> code_{0};
   std::atomic<float> torque_{0};
   std::atomic<bool> queued_{false};
   CanCommandObserver *next_ = nullptr;

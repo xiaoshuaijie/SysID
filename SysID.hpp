@@ -4,17 +4,7 @@
 /* === MODULE MANIFEST V2 ===
 module_description: 通过闭环实验估计实装机构等效惯量、粘性阻尼和库仑摩擦，为云台 LQR、前馈和仿真提供参数依据 / Closed-loop identification of inertia, viscous damping and Coulomb friction for gimbal modeling
 standalone: true
-depends:
-- id: QDU-Robomaster/Motor
-  ref: same-or-dev
-- id: QDU-Robomaster/RMMotor
-  ref: same-or-dev
-- id: QDU-Robomaster/DMMotor
-  ref: same-or-dev
-- id: xrobot-org/BMI088
-  ref: same-or-dev
-- id: xrobot-org/MadgwickAHRS
-  ref: same-or-dev
+depends: []
 === END MANIFEST === */
 // clang-format on
 
