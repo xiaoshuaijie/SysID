@@ -1,5 +1,23 @@
 # SysID
 
+## 通用会话与离线验证
+
+从 SysID 仓库根目录执行。主机需要 Python 3.11+ 和支持 C++17 的 g++，可用环境变量 `CXX` 指定编译器。独立辨识与拟合测试还需安装 `requirements.txt` 中的依赖。
+
+```sh
+python -m pip install -r requirements.txt
+python tests/run_tests.py
+python -m unittest discover -s tests/ident -v
+python sysid_cli.py identify --axis pitch --sim --sim-retry --frames 2048 --json
+python tools/ident/audit_session.py "<directory>"
+```
+
+最后一条命令的 `<directory>` 取自上一条输出的同名字段。复核会检查记录身份、帧序、CRC、借还与双轴停机。模拟采用 C++ 会话和本地管道，`--sim-retry` 会额外模拟一次补测。结果仅用于验证零输出流程，不能作为实机模型或台架验收结果。
+
+[AxisLeasePort](interfaces/AxisLeasePort.hpp) 管理按轴交接的请求和确认，调用方负责串行化访问。[模拟会话](tests/ident/ident_session.cpp) 展示如何传入驱动替身、反馈和时钟。设备命令另需由宿主提供探针适配器和预期板卡标识，历史 NPZ 文件另需匹配的 GIMT 解码器。仿真和整轮复核无需安装这两项适配。
+
+## 独立模块
+
 面向 RoboMaster 电机与云台的闭环系统辨识模块，用实测数据估计实装机构的等效转动惯量 **J**、粘性阻尼 **b** 和库仑摩擦项 **fc**，为 LQR 建模、力矩前馈和运动仿真提供参数依据。支持 XRobot/YAML 实例化，在 Ozone 中修改命令即可启动实验。
 
 ## 为什么需要系统辨识
